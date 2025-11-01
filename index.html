@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF/網頁轉 PPT 智慧生成器 (Gemini)</title>
+    
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        /* Custom styles for the API status indicator pulse animation */
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+        }
+        @keyframes pulse-green {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+        }
+        @keyframes pulse-yellow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(234, 179, 8, 0); }
+        }
+        @keyframes pulse-orange {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(249, 115, 22, 0); }
+        }
+        .pulse-red { animation: pulse-red 2s infinite; }
+        .pulse-green { animation: pulse-green 2s infinite; }
+        .pulse-yellow { animation: pulse-yellow 2s infinite; }
+        .pulse-orange { animation: pulse-orange 2s infinite; }
+        
+        /* Tab styles */
+        .tab-btn.active {
+            background-color: #4f46e5;
+            color: #ffffff;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200 font-sans flex items-center justify-center min-h-screen p-4">
+
+    <div id="app-wrapper" class="w-full max-w-7xl">
+        <!-- Loading Indicator -->
+        <div id="loader" class="text-center p-8">
+            <p class="text-white text-xl animate-pulse">正在載入應用程式及函式庫...</p>
+        </div>
+
+        <!-- Main App Container (initially hidden) -->
+        <div id="app-container" class="hidden w-full bg-gray-800 rounded-2xl shadow-2xl p-6 md:p-8 space-y-6">
+            
+            <!-- Header -->
+            <header class="text-center">
+                <h1 class="text-3xl md:text-4xl font-bold text-white">✨ PDF/網頁轉 PPT 智慧生成器</h1>
+                <p class="text-gray-400 mt-2">運用 Gemini API，將您的文件或網頁內容快速轉換為專業簡報</p>
+            </header>
+
+            <!-- Step 1: API Configuration -->
+            <div class="bg-gray-700/50 p-5 rounded-xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-white flex items-center">
+                        <span class="bg-indigo-500 text-white text-sm font-bold mr-3 px-2.5 py-1 rounded-full">1</span>
+                        API 連線設定
+                    </h2>
+                    <div id="api-status-container" class="flex items-center space-x-2">
+                        <div id="api-status-indicator" class="w-3 h-3 rounded-full bg-red-500"></div>
+                        <span id="api-status-text" class="text-sm font-medium text-gray-300">離線</span>
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row items-center space-y-3 sm:space-y-0 sm:space-x-3">
+                    <div class="relative flex-grow w-full">
+                        <input type="password" id="api-key-input" placeholder="請輸入您的 Gemini API Key (開頭為 AIza...)" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 pr-10 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition duration-200 disabled:opacity-50">
+                        <button id="toggle-visibility-btn" class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-white">
+                            <svg id="eye-icon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z" /><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.022 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd" /></svg>
+                            <svg id="eye-off-icon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 hidden" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2 2 0 012.828 2.828l1.515 1.514A4 4 0 0014 10a4 4 0 10-5.475-3.449z" clip-rule="evenodd" /><path d="M12.454 16.697L9.727 13.97A4.002 4.002 0 012.98 6.28l-1.514-1.515A10.01 10.01 0 01.458 10c1.274 4.057 5.022 7 9.542 7 1.126 0 2.207-.242 3.23-.67l-1.778-1.778z" /></svg>
+                        </button>
+                    </div>
+                    <button id="connection-btn" class="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition duration-200 disabled:bg-gray-500 disabled:cursor-not-allowed">
+                        連線
+                    </button>
+                </div>
+                <p id="api-key-error" class="text-red-400 text-sm mt-2 h-4"></p>
+                <p class="text-xs text-gray-500 mt-2">提示：若連線失敗，請檢查您的 API 金鑰是否正確、無限制，且對應的 GCP 專案已啟用計費。</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-gray-700/50 p-5 rounded-xl">
+                    <h2 class="text-xl font-semibold text-white flex items-center mb-4"><span class="bg-indigo-500 text-white text-sm font-bold mr-3 px-2.5 py-1 rounded-full">2</span>選擇來源內容</h2>
+                    <!-- Tab Buttons -->
+                    <div class="mb-4 flex border-b border-gray-600">
+                        <button id="tab-pdf-btn" class="tab-btn flex-1 py-2 px-4 text-sm font-medium text-gray-300 hover:bg-gray-600 transition active">上傳 PDF</button>
+                        <button id="tab-text-btn" class="tab-btn flex-1 py-2 px-4 text-sm font-medium text-gray-300 hover:bg-gray-600 transition">貼上文字/連結</button>
+                    </div>
+                    <!-- Tab Panels -->
+                    <div id="tab-pdf-panel">
+                        <label for="pdf-file" class="block text-sm font-medium text-gray-300 mb-2">選擇 PDF 檔案：</label>
+                        <input type="file" id="pdf-file" accept=".pdf" class="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-red-600 file:text-white hover:file:bg-red-700 cursor-pointer">
+                        <p id="pdf-file-name" class="text-sm text-gray-400 mt-2 truncate"></p>
+                    </div>
+                    <div id="tab-text-panel" class="hidden space-y-4">
+                        <div>
+                            <label for="text-input" class="block text-sm font-medium text-gray-300 mb-2">貼上文章內容：</label>
+                            <textarea id="text-input" rows="8" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="請將網頁或文件中的文字內容複製並貼在此處..."></textarea>
+                        </div>
+                        <div>
+                            <label for="url-input" class="block text-sm font-medium text-gray-300 mb-2">來源連結 (選填)：</label>
+                            <input type="text" id="url-input" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="https://example.com/article">
+                        </div>
+                        <div>
+                            <label for="topic-input" class="block text-sm font-medium text-gray-300 mb-2">內容主題 (選填)：</label>
+                            <input type="text" id="topic-input" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="例如：AI 在醫療領域的應用">
+                        </div>
+                    </div>
+                     <div id="summary-container" class="hidden mt-4">
+                        <h3 class="text-md font-semibold text-white mb-2">內容摘要</h3>
+                        <div id="summary-loader" class="text-gray-400 text-sm animate-pulse">正在生成摘要...</div>
+                        <p id="summary-content" class="text-gray-300 text-sm whitespace-pre-wrap bg-gray-900/50 p-3 rounded-lg min-h-[9rem]"></p>
+                    </div>
+                    <div id="preview-container" class="hidden mt-4 space-y-4">
+                         <div class="grid grid-cols-1 gap-4">
+                            <!-- Title Page Preview -->
+                            <div>
+                                <h3 class="text-md font-semibold text-white mb-2 text-center">首頁預覽</h3>
+                                <div id="title-preview-wrapper" class="relative w-full rounded-lg overflow-hidden cursor-pointer hover:ring-2 hover:ring-indigo-500 transition" style="padding-top: 56.25%;">
+                                    <div class="absolute top-0 left-0 w-full h-full">
+                                        <div id="preview-title-placeholder-bg" class="w-full h-full bg-gray-900/50"></div>
+                                        <img id="preview-title-bg-image" src="" class="absolute top-0 left-0 w-full h-full object-cover hidden" alt="首頁背景預覽">
+                                        <div id="preview-title-text-container" class="absolute p-4">
+                                            <h4 id="preview-title-page-title" class="text-xl font-bold break-words"></h4>
+                                            <div class="w-full">
+                                                <p id="preview-title-page-subtitle" class="text-base break-words mt-2"></p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Content Page Preview -->
+                            <div>
+                                <h3 class="text-md font-semibold text-white mb-2 text-center">內頁預覽</h3>
+                                <div id="content-preview-wrapper" class="relative w-full rounded-lg overflow-hidden cursor-pointer hover:ring-2 hover:ring-indigo-500 transition" style="padding-top: 56.25%;">
+                                    <div class="absolute top-0 left-0 w-full h-full">
+                                        <div id="preview-content-placeholder-bg" class="w-full h-full bg-gray-900/50"></div>
+                                        <img id="preview-content-bg-image" src="" class="absolute top-0 left-0 w-full h-full object-cover hidden" alt="內頁背景預覽">
+                                        <div id="preview-content-text-container" class="absolute p-4">
+                                            <h4 id="preview-content-page-title" class="text-xl font-bold break-words"></h4>
+                                            <ul id="preview-content-page-bullets" class="text-sm list-disc list-inside mt-2 space-y-1 break-words">
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                         </div>
+                    </div>
+                </div>
+                <div class="bg-gray-700/50 p-5 rounded-xl">
+                    <h2 class="text-xl font-semibold text-white flex items-center mb-4"><span class="bg-indigo-500 text-white text-sm font-bold mr-3 px-2.5 py-1 rounded-full">3</span>設定與主題</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="slide-count" class="block text-sm font-medium text-gray-300 mb-2">期望簡報頁數：</label>
+                            <input type="number" id="slide-count" value="10" min="3" max="50" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label for="output-language" class="block text-sm font-medium text-gray-300 mb-2">輸出語言：</label>
+                            <select id="output-language" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="繁體中文" selected>繁體中文 (Traditional Chinese)</option>
+                                <option value="English">English</option>
+                                <option value="日本語">日本語 (Japanese)</option>
+                                <option value="Español">Español (Spanish)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="bullet-point-count" class="block text-sm font-medium text-gray-300 mb-2">每頁條列數量：</label>
+                            <select id="bullet-point-count" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="自動" selected>自動 (AI 決定)</option>
+                                <option value="2-3">2-3 條</option>
+                                <option value="4-5">4-5 條</option>
+                                <option value="6-7">6-7 條</option>
+                                <option value="8-9">8-9 條</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center">
+                            <input id="add-bullet-description" type="checkbox" class="h-4 w-4 rounded border-gray-500 bg-gray-800 text-indigo-600 focus:ring-indigo-500">
+                            <label for="add-bullet-description" class="ml-2 block text-sm text-gray-300">為每個條列增加摘要描述</label>
+                        </div>
+                        <div>
+                            <label for="font-select" class="block text-sm font-medium text-gray-300 mb-2">預設字體：</label>
+                            <select id="font-select" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="Microsoft JhengHei UI" selected>微軟正黑體 (Microsoft JhengHei UI)</option>
+                                <option value="MingLiU">新細明體 (MingLiU)</option>
+                                <option value="Arial">Arial</option>
+                                <option value="Calibri">Calibri</option>
+                                <option value="Times New Roman">Times New Roman</option>
+                                <option value="Noto Sans TC">思源黑體 (Noto Sans TC)</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="title-font-color" class="block text-sm font-medium text-gray-300 mb-2">首頁字體顏色</label>
+                                <select id="title-font-color" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                    <option value="000000" selected>預設 (黑色)</option>
+                                    <option value="FFFFFF">白色</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="content-font-color" class="block text-sm font-medium text-gray-300 mb-2">內頁字體顏色</label>
+                                <select id="content-font-color" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                    <option value="333333" selected>預設 (深灰色)</option>
+                                    <option value="000000">黑色</option>
+                                    <option value="FFFFFF">白色</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="border-t border-gray-600 pt-4">
+                             <p class="text-sm font-medium text-gray-300 mb-2">首頁位置偏移</p>
+                             <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label for="title-offset-x" class="block text-xs text-gray-400 mb-1">水平 (X軸)</label>
+                                    <input type="number" id="title-offset-x" value="0" step="0.1" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="title-offset-y" class="block text-xs text-gray-400 mb-1">垂直 (Y軸)</label>
+                                    <input type="number" id="title-offset-y" value="0" step="0.1" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="border-t border-gray-600 pt-4">
+                             <p class="text-sm font-medium text-gray-300 mb-2">首頁字體大小</p>
+                             <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label for="title-font-size" class="block text-xs text-gray-400 mb-1">標題 (pt)</label>
+                                    <input type="number" id="title-font-size" value="44" min="12" max="120" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="subtitle-font-size" class="block text-xs text-gray-400 mb-1">副標題 (pt)</label>
+                                    <input type="number" id="subtitle-font-size" value="24" min="10" max="100" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="border-t border-gray-600 pt-4">
+                             <p class="text-sm font-medium text-gray-300 mb-2">內頁位置偏移</p>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label for="offset-x" class="block text-xs text-gray-400 mb-1">水平 (X軸)</label>
+                                    <input type="number" id="offset-x" value="0" step="0.1" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="offset-y" class="block text-xs text-gray-400 mb-1">垂直 (Y軸)</label>
+                                    <input type="number" id="offset-y" value="0" step="0.1" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="title-slide-topic-input" class="block text-sm font-medium text-gray-300 mb-2">首頁主題 (選填，留空則由 AI 生成)</label>
+                            <input type="text" id="title-slide-topic-input" class="w-full bg-gray-900 text-gray-200 border-2 border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="請輸入簡報首頁的特定主題/標題">
+                        </div>
+                        <div>
+                            <label for="title-background-image-file" class="block text-sm font-medium text-gray-300 mb-2">選擇首頁底圖 (選填)：</label>
+                            <input type="file" id="title-background-image-file" accept="image/*" class="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer">
+                            <p id="title-background-image-file-name" class="text-sm text-gray-400 mt-2 truncate"></p>
+                        </div>
+                        <div>
+                            <label for="background-image-file" class="block text-sm font-medium text-gray-300 mb-2">選擇內容頁底圖 (選填)：</label>
+                            <input type="file" id="background-image-file" accept="image/*" class="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-red-600 file:text-white hover:file:bg-red-700 cursor-pointer">
+                            <p id="background-image-file-name" class="text-sm text-gray-400 mt-2 truncate"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="text-center pt-4 flex flex-col sm:flex-row justify-center items-center gap-4">
+                <button id="generate-btn" class="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white font-bold py-4 px-8 rounded-lg text-lg transition duration-300 transform hover:scale-105 disabled:bg-gray-500 disabled:cursor-not-allowed disabled:transform-none">🚀 開始生成簡報</button>
+                <button id="download-md-btn" class="w-full sm:w-auto bg-orange-600 hover:bg-orange-700 text-white font-bold py-3 px-6 rounded-lg text-base transition duration-300 transform hover:scale-105 disabled:bg-gray-500 disabled:cursor-not-allowed disabled:transform-none" disabled>📝 下載 Markdown</button>
+                <button id="preview-plantuml-btn" class="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-3 px-6 rounded-lg text-base transition duration-300 transform hover:scale-105 disabled:bg-gray-500 disabled:cursor-not-allowed disabled:transform-none" disabled>📊 預覽心智圖</button>
+            </div>
+            <div id="status-log-container" class="bg-gray-900/70 p-4 rounded-xl hidden">
+                <h3 class="text-lg font-semibold text-white mb-2">處理進度...</h3>
+                <div id="status-log" class="text-sm text-gray-300 font-mono space-y-1 max-h-40 overflow-y-auto"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="preview-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-gray-800 rounded-lg shadow-xl w-full max-w-4xl aspect-video relative">
+            <div id="modal-content" class="w-full h-full">
+                <!-- Cloned preview content will go here -->
+            </div>
+        </div>
+        <button id="modal-close-btn" class="absolute top-4 right-4 text-white text-3xl font-bold hover:text-gray-300">&times;</button>
+    </div>
+
+    <div id="plantuml-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-gray-800 rounded-lg shadow-xl w-full max-w-6xl h-[90vh] flex flex-col p-4">
+            <div class="flex justify-between items-center mb-2">
+                <h2 class="text-xl text-white font-bold">PlantUML 心智圖預覽</h2>
+                <button id="plantuml-modal-close-btn" class="text-white text-3xl font-bold hover:text-gray-300">&times;</button>
+            </div>
+            <div class="flex-grow grid grid-cols-1 md:grid-cols-2 gap-4 overflow-hidden">
+                <div id="plantuml-image-container" class="bg-white p-2 rounded-lg flex items-center justify-center overflow-auto">
+                    <img id="plantuml-image" src="" alt="PlantUML 心智圖預覽" class="max-w-full max-h-full">
+                    <p id="plantuml-loader" class="text-gray-800 animate-pulse">正在產生預覽圖...</p>
+                </div>
+                <div class="flex flex-col">
+                    <textarea id="plantuml-code" readonly class="w-full flex-grow bg-gray-900 text-gray-300 font-mono text-sm p-2 border border-gray-600 rounded-lg resize-none"></textarea>
+                    <!-- MODIFICATION START: Added download buttons for PNG and SVG -->
+                    <div class="mt-2 grid grid-cols-3 gap-2">
+                        <button id="download-plantuml-png-btn" class="flex items-center justify-center w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition">
+                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                            下載 PNG
+                        </button>
+                         <button id="download-plantuml-svg-btn" class="flex items-center justify-center w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg transition">
+                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                            下載 SVG
+                        </button>
+                        <button id="download-plantuml-code-btn" class="flex items-center justify-center w-full bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-2 px-4 rounded-lg transition">
+                             <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                            下載 .txt
+                        </button>
+                    </div>
+                     <!-- MODIFICATION END -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // Function to load external scripts dynamically and asynchronously
+        function loadScript(src) {
+            return new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = src;
+                script.async = true;
+                script.onload = () => {
+                    console.log(`[SUCCESS] ${src} loaded.`);
+                    resolve(script);
+                };
+                script.onerror = () => {
+                    console.error(`[FAIL] Script load error for ${src}`);
+                    reject(new Error(`Script load error for ${src}`));
+                };
+                document.head.appendChild(script);
+            });
+        }
+
+        // Main function to load all dependencies before initializing the app
+        async function loadDependencies() {
+            const loader = document.getElementById('loader');
+            const appContainer = document.getElementById('app-container');
+            
+            try {
+                console.log('Loading JS dependencies from CDN...');
+                
+                // MODIFICATION START: Replaced pako.js with plantuml-encoder.js
+                await loadScript('https://cdn.jsdelivr.net/npm/plantuml-encoder@1.4.0/dist/plantuml-encoder.min.js');
+                // MODIFICATION END
+                await loadScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@2.11.338/build/pdf.min.js');
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@2.11.338/build/pdf.worker.min.js`;
+                
+                await loadScript('https://cdn.jsdelivr.net/npm/jszip@3.7.1/dist/jszip.min.js');
+                await loadScript('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.min.js');
+                
+                console.log('All JS dependencies loaded successfully. Initializing app...');
+
+                loader.classList.add('hidden');
+                appContainer.classList.remove('hidden');
+
+                initializeApp();
+
+            } catch (error) {
+                console.error("Failed to load required libraries:", error);
+                loader.innerHTML = `<div class="text-red-400 text-center p-8 text-lg bg-red-900/50 rounded-lg">
+                    <p class="font-bold text-xl">❌ 無法載入應用程式必要的函式庫。</p>
+                    <p class="text-sm text-gray-300 mt-4">這可能是由於網路問題或瀏覽器擴充功能（如廣告攔截器）所致。</p>
+                    <p class="text-sm text-gray-300 mt-2">請檢查您的網路連線，暫時停用廣告攔截器，然後<a href="#" onclick="location.reload();" class="text-indigo-400 hover:underline">重新整理頁面</a>。</p>
+                    <p class="text-xs text-gray-500 mt-6">詳細錯誤訊息已記錄在瀏覽器的開發者主控台 (F12)。</p>
+                </div>`;
+            }
+        }
+
+        function initializeApp() {
+            // Get all DOM elements
+            const apiKeyInput = document.getElementById('api-key-input');
+            const toggleVisibilityBtn = document.getElementById('toggle-visibility-btn');
+            const eyeIcon = document.getElementById('eye-icon');
+            const eyeOffIcon = document.getElementById('eye-off-icon');
+            const connectionBtn = document.getElementById('connection-btn');
+            const apiKeyError = document.getElementById('api-key-error');
+            const apiStatusIndicator = document.getElementById('api-status-indicator');
+            const apiStatusText = document.getElementById('api-status-text');
+            
+            const tabPdfBtn = document.getElementById('tab-pdf-btn');
+            const tabTextBtn = document.getElementById('tab-text-btn');
+            const tabPdfPanel = document.getElementById('tab-pdf-panel');
+            const tabTextPanel = document.getElementById('tab-text-panel');
+            
+            const pdfFileInput = document.getElementById('pdf-file');
+            const pdfFileName = document.getElementById('pdf-file-name');
+            const textInput = document.getElementById('text-input');
+            const urlInput = document.getElementById('url-input');
+            const topicInput = document.getElementById('topic-input');
+
+            const slideCountInput = document.getElementById('slide-count');
+            const outputLanguageSelect = document.getElementById('output-language');
+            const bulletPointCountSelect = document.getElementById('bullet-point-count');
+            const addBulletDescriptionCheckbox = document.getElementById('add-bullet-description');
+            const fontSelect = document.getElementById('font-select'); 
+            const offsetXInput = document.getElementById('offset-x');
+            const offsetYInput = document.getElementById('offset-y');
+            const titleOffsetXInput = document.getElementById('title-offset-x');
+            const titleOffsetYInput = document.getElementById('title-offset-y');
+            const titleFontSizeInput = document.getElementById('title-font-size');
+            const subtitleFontSizeInput = document.getElementById('subtitle-font-size');
+            const generateBtn = document.getElementById('generate-btn');
+            const downloadMdBtn = document.getElementById('download-md-btn');
+            const previewPlantUMLBtn = document.getElementById('preview-plantuml-btn');
+            const statusLogContainer = document.getElementById('status-log-container');
+            const statusLog = document.getElementById('status-log');
+            const summaryContainer = document.getElementById('summary-container');
+            const summaryLoader = document.getElementById('summary-loader');
+            const summaryContent = document.getElementById('summary-content');
+            
+            const titleSlideTopicInput = document.getElementById('title-slide-topic-input');
+            const titleBackgroundImageFileInput = document.getElementById('title-background-image-file');
+            const titleBackgroundImageFileName = document.getElementById('title-background-image-file-name');
+            const backgroundImageFileInput = document.getElementById('background-image-file');
+            const backgroundImageFileName = document.getElementById('background-image-file-name');
+            
+            const titleFontColorSelect = document.getElementById('title-font-color');
+            const contentFontColorSelect = document.getElementById('content-font-color');
+
+            const previewContainer = document.getElementById('preview-container');
+            
+            const previewTitlePlaceholderBg = document.getElementById('preview-title-placeholder-bg');
+            const previewTitleBgImage = document.getElementById('preview-title-bg-image');
+            const previewTitleTextContainer = document.getElementById('preview-title-text-container');
+            const previewTitlePageTitle = document.getElementById('preview-title-page-title');
+            const previewTitlePageSubtitle = document.getElementById('preview-title-page-subtitle');
+
+            const previewContentPlaceholderBg = document.getElementById('preview-content-placeholder-bg');
+            const previewContentBgImage = document.getElementById('preview-content-bg-image');
+            const previewContentTextContainer = document.getElementById('preview-content-text-container');
+            const previewContentPageTitle = document.getElementById('preview-content-page-title');
+            const previewContentPageBullets = document.getElementById('preview-content-page-bullets');
+
+            const previewModal = document.getElementById('preview-modal');
+            const modalContent = document.getElementById('modal-content');
+            const modalCloseBtn = document.getElementById('modal-close-btn');
+            const titlePreviewWrapper = document.getElementById('title-preview-wrapper');
+            const contentPreviewWrapper = document.getElementById('content-preview-wrapper');
+
+            const plantumlModal = document.getElementById('plantuml-modal');
+            const plantumlModalCloseBtn = document.getElementById('plantuml-modal-close-btn');
+            const plantumlImage = document.getElementById('plantuml-image');
+            const plantumlLoader = document.getElementById('plantuml-loader');
+            const plantumlCode = document.getElementById('plantuml-code');
+            const downloadPlantUMLCodeBtn = document.getElementById('download-plantuml-code-btn');
+            // MODIFICATION START: Get new download buttons
+            const downloadPlantUMLPngBtn = document.getElementById('download-plantuml-png-btn');
+            const downloadPlantUMLSvgBtn = document.getElementById('download-plantuml-svg-btn');
+            // MODIFICATION END
+
+            // Application state variables
+            let apiKey = '';
+            let isConnected = false;
+            let isDemoMode = false;
+            let currentSourceText = '';
+            let latestSlidesData = null;
+            let latestPlantUMLCode = '';
+            let activeTab = 'pdf'; 
+
+            // --- Tab Switching Logic ---
+            function switchTab(targetTab) {
+                activeTab = targetTab;
+                if (targetTab === 'pdf') {
+                    tabPdfBtn.classList.add('active');
+                    tabTextBtn.classList.remove('active');
+                    tabPdfPanel.classList.remove('hidden');
+                    tabTextPanel.classList.add('hidden');
+                } else {
+                    tabTextBtn.classList.add('active');
+                    tabPdfBtn.classList.remove('active');
+                    tabTextPanel.classList.remove('hidden');
+                    tabPdfPanel.classList.add('hidden');
+                }
+            }
+            tabPdfBtn.addEventListener('click', () => switchTab('pdf'));
+            tabTextBtn.addEventListener('click', () => switchTab('text'));
+
+            // --- Modal Logic ---
+            function openModal(elementToClone) {
+                modalContent.innerHTML = ''; // Clear previous content
+                const clone = elementToClone.firstElementChild.cloneNode(true);
+                modalContent.appendChild(clone);
+                previewModal.classList.remove('hidden');
+            }
+
+            function closeModal() {
+                previewModal.classList.add('hidden');
+                modalContent.innerHTML = '';
+            }
+
+            titlePreviewWrapper.addEventListener('click', () => openModal(titlePreviewWrapper));
+            contentPreviewWrapper.addEventListener('click', () => openModal(contentPreviewWrapper));
+            modalCloseBtn.addEventListener('click', closeModal);
+            previewModal.addEventListener('click', (e) => {
+                if (e.target === previewModal) { closeModal(); }
+            });
+
+            // MODIFICATION START: Updated PlantUML Modal Logic
+            function openPlantUMLModal() {
+                if (!latestPlantUMLCode) return;
+                plantumlCode.value = latestPlantUMLCode;
+                plantumlImage.classList.add('hidden');
+                plantumlLoader.classList.remove('hidden');
+                plantumlLoader.textContent = "正在產生預覽圖...";
+                plantumlModal.classList.remove('hidden');
+
+                const encodedCode = window.plantumlEncoder.encode(latestPlantUMLCode);
+                const imageUrl = `https://www.plantuml.com/plantuml/svg/${encodedCode}`;
+
+                plantumlImage.onload = () => {
+                    plantumlLoader.classList.add('hidden');
+                    plantumlImage.classList.remove('hidden');
+                };
+                 plantumlImage.onerror = () => {
+                    plantumlLoader.textContent = "無法載入預覽圖，請檢查語法或網路連線。";
+                };
+                plantumlImage.src = imageUrl;
+            }
+
+            function closePlantUMLModal() {
+                plantumlModal.classList.add('hidden');
+                plantumlImage.src = '';
+            }
+
+            async function downloadPlantUMLImage(format) {
+                if (!latestPlantUMLCode) return;
+                const encoded = window.plantumlEncoder.encode(latestPlantUMLCode);
+                const url = `https://www.plantuml.com/plantuml/${format}/${encoded}`;
+                
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error(`Server returned ${response.status}`);
+                    const blob = await response.blob();
+                    const downloadUrl = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = downloadUrl;
+                    a.download = `mindmap.${format}`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(downloadUrl);
+                    logStatus(`✅ PlantUML ${format.toUpperCase()} 檔案已開始下載！`);
+                } catch(e) {
+                    logStatus(`❌ 下載 ${format.toUpperCase()} 失敗: ${e.message}`, 'error');
+                }
+            }
+
+
+            previewPlantUMLBtn.addEventListener('click', openPlantUMLModal);
+            plantumlModalCloseBtn.addEventListener('click', closePlantUMLModal);
+            plantumlModal.addEventListener('click', (e) => {
+                if (e.target === plantumlModal) { closePlantUMLModal(); }
+            });
+            downloadPlantUMLCodeBtn.addEventListener('click', () => {
+                if (!latestPlantUMLCode) return;
+                const blob = new Blob([latestPlantUMLCode], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'mindmap.puml.txt';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                logStatus('✅ PlantUML .txt 檔案已成功下載！');
+            });
+            downloadPlantUMLPngBtn.addEventListener('click', () => downloadPlantUMLImage('png'));
+            downloadPlantUMLSvgBtn.addEventListener('click', () => downloadPlantUMLImage('svg'));
+            // MODIFICATION END
+
+
+            // --- Connection Logic ---
+            function setApiStatus(status, text) {
+                const statuses = { 
+                    offline: { color: 'bg-red-500', pulse: 'pulse-red', text: '離線' }, 
+                    testing: { color: 'bg-yellow-500', pulse: 'pulse-yellow', text: '測試中' }, 
+                    connected: { color: 'bg-green-500', pulse: 'pulse-green', text: '已連線' }, 
+                    demo: { color: 'bg-orange-500', pulse: 'pulse-orange', text: '示範模式' } 
+                };
+                const newStatus = statuses[status];
+                apiStatusIndicator.className = `w-3 h-3 rounded-full ${newStatus.color} ${newStatus.pulse}`;
+                apiStatusText.textContent = text || newStatus.text;
+                isConnected = (status === 'connected' || status === 'demo');
+            }
+
+            function validateApiKey(key) {
+                if (!key.startsWith('AIza')) return '格式錯誤：API Key 必須以 "AIza" 開頭。';
+                if (key.length < 30) return `格式錯誤：長度不足 (目前 ${key.length}，最少 30 字元)。`;
+                return '';
+            }
+
+            apiKeyInput.addEventListener('input', () => {
+                const key = apiKeyInput.value.trim();
+                const error = validateApiKey(key);
+                apiKeyError.textContent = error;
+                connectionBtn.disabled = !!error;
+            });
+
+            toggleVisibilityBtn.addEventListener('click', () => {
+                const isPassword = apiKeyInput.type === 'password';
+                apiKeyInput.type = isPassword ? 'text' : 'password';
+                eyeIcon.classList.toggle('hidden', isPassword);
+                eyeOffIcon.classList.toggle('hidden', !isPassword);
+            });
+
+            async function fetchWithRetry(url, options, maxRetries = 3) {
+                let attempt = 0;
+                while (attempt < maxRetries) {
+                    try {
+                        const response = await fetch(url, options);
+                        if (response.status >= 500 && response.status < 600 && attempt < maxRetries - 1) {
+                            throw new Error(`伺服器錯誤 (HTTP ${response.status})`);
+                        }
+                        return response;
+                    } catch (error) {
+                        attempt++;
+                        logStatus(`⚠️ ${error.message}，正在進行第 ${attempt} 次重試...`);
+                        if (attempt >= maxRetries) throw error;
+                        const delay = Math.pow(2, attempt) * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    }
+                }
+            }
+
+            connectionBtn.addEventListener('click', async () => {
+                if (isConnected) {
+                    apiKey = '';
+                    setApiStatus('offline');
+                    logStatus('🔌 已斷線。');
+                    connectionBtn.textContent = '連線';
+                    connectionBtn.classList.remove('bg-red-600', 'hover:bg-red-700');
+                    connectionBtn.classList.add('bg-green-600', 'hover:bg-green-700');
+                    apiKeyInput.disabled = false;
+                    isDemoMode = false;
+                    return;
+                }
+
+                apiKey = apiKeyInput.value.trim();
+                if (apiKey === 'DEMO_MODE') {
+                    setApiStatus('demo');
+                    logStatus('✅ 已啟用示範模式。');
+                    connectionBtn.textContent = '斷線';
+                    connectionBtn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                    connectionBtn.classList.add('bg-red-600', 'hover:bg-red-700');
+                    apiKeyInput.disabled = true;
+                    isDemoMode = true;
+                    return;
+                }
+
+                const error = validateApiKey(apiKey);
+                if (error) { apiKeyError.textContent = error; return; }
+                
+                connectionBtn.disabled = true;
+                apiKeyInput.disabled = true;
+                connectionBtn.textContent = '測試中...';
+                setApiStatus('testing');
+                logStatus('🟡 正在測試與 Gemini API 的連線...');
+
+                try {
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+                    const options = { 
+                        method: 'POST', 
+                        headers: { 'Content-Type': 'application/json' }, 
+                        body: JSON.stringify({
+                            "contents": [{"parts": [{"text": "test"}]}]
+                        })
+                    };
+                    
+                    const response = await fetchWithRetry(apiUrl, options);
+
+                    if (response.ok) {
+                        setApiStatus('connected');
+                        logStatus('✅ 連線成功！API Key 已驗證。');
+                        connectionBtn.textContent = '斷線';
+                        connectionBtn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                        connectionBtn.classList.add('bg-red-600', 'hover:bg-red-700');
+                    } else {
+                        setApiStatus('offline');
+                        const errorData = await response.json().catch(() => ({}));
+                        const errorMessage = errorData.error?.message || `HTTP ${response.status}`;
+                        logStatus(`❌ 連線失敗: ${errorMessage}`);
+                    }
+                } catch (err) {
+                    setApiStatus('offline');
+                    logStatus(`❌ 連線最終失敗: ${err.message}`);
+                } finally {
+                    apiKeyInput.disabled = false;
+                    connectionBtn.disabled = false;
+                    if (!isConnected) {
+                        connectionBtn.textContent = '連線';
+                    }
+                }
+            });
+
+            // --- Input Handling ---
+            pdfFileInput.addEventListener('click', (e) => { e.target.value = null; });
+            pdfFileInput.addEventListener('change', async (e) => {
+                if (e.target.files.length > 0) {
+                    const file = e.target.files[0];
+                    pdfFileName.textContent = `已選取: ${file.name}`;
+                    if (isConnected) {
+                        try {
+                            currentSourceText = await readPdfText(file);
+                            await generateContentSummary(currentSourceText);
+                            updatePreview();
+                        } catch (error) {
+                            logStatus(`💥 讀取或摘要 PDF 時發生錯誤: ${error.message}`);
+                        }
+                    } else {
+                        summaryContainer.classList.remove('hidden');
+                        summaryLoader.classList.add('hidden');
+                        summaryContent.textContent = '請先連線 API 以生成內容摘要。';
+                    }
+                }
+            });
+            
+            textInput.addEventListener('input', async () => {
+                const text = textInput.value;
+                if(text.trim().length > 50 && isConnected) {
+                    currentSourceText = text;
+                    await generateContentSummary(currentSourceText);
+                    updatePreview();
+                } else {
+                    summaryContainer.classList.add('hidden');
+                    previewContainer.classList.add('hidden');
+                }
+            });
+
+            backgroundImageFileInput.addEventListener('change', (e) => { 
+                backgroundImageFileName.textContent = e.target.files.length > 0 ? `已選取: ${e.target.files[0].name}` : '';
+                updatePreview();
+            });
+
+            titleBackgroundImageFileInput.addEventListener('change', (e) => { 
+                titleBackgroundImageFileName.textContent = e.target.files.length > 0 ? `已選取: ${e.target.files[0].name}` : '';
+                updatePreview();
+            });
+
+            contentFontColorSelect.addEventListener('change', updatePreview);
+            titleFontColorSelect.addEventListener('change', updatePreview);
+            offsetXInput.addEventListener('input', updatePreview);
+            offsetYInput.addEventListener('input', updatePreview);
+            titleOffsetXInput.addEventListener('input', updatePreview);
+            titleOffsetYInput.addEventListener('input', updatePreview);
+            addBulletDescriptionCheckbox.addEventListener('change', updatePreview);
+            titleSlideTopicInput.addEventListener('input', updatePreview);
+            titleFontSizeInput.addEventListener('input', updatePreview);
+            subtitleFontSizeInput.addEventListener('input', updatePreview);
+
+
+            // --- Core Logic ---
+            function logStatus(message) {
+                statusLogContainer.classList.remove('hidden');
+                const logEntry = document.createElement('p');
+                logEntry.innerHTML = `[${new Date().toLocaleTimeString()}] ${message}`;
+                statusLog.appendChild(logEntry);
+                statusLog.scrollTop = statusLog.scrollHeight;
+            }
+
+            function clearLogs() {
+                statusLog.innerHTML = '';
+                statusLogContainer.classList.add('hidden');
+            }
+            
+            function updatePreview() {
+                if (!currentSourceText && !isDemoMode) {
+                    previewContainer.classList.add('hidden');
+                    return;
+                }
+                previewContainer.classList.remove('hidden');
+
+                // --- Update Title Page Preview ---
+                const titleBgFile = titleBackgroundImageFileInput.files[0] || backgroundImageFileInput.files[0];
+                const titleFontColor = `#${titleFontColorSelect.value}`;
+                const titleOffsetX = parseFloat(titleOffsetXInput.value) || 0;
+                const titleOffsetY = parseFloat(titleOffsetYInput.value) || 0;
+                const titleFontSize = parseFloat(titleFontSizeInput.value) || 44;
+                const subtitleFontSize = parseFloat(subtitleFontSizeInput.value) || 24;
+                
+                const defaultTitleX = 0.5;
+                const defaultTitleY = 2.0;
+                const finalTitleXPercent = (((10 - 9) / 2) + titleOffsetX) / 10 * 100;
+                const finalTitleYPercent = (defaultTitleY + titleOffsetY) / 5.625 * 100;
+
+                previewTitleTextContainer.style.cssText = 'position: absolute; padding: 1rem; text-align: center; width: 90%;';
+                previewTitleTextContainer.style.left = `${finalTitleXPercent}%`;
+                previewTitleTextContainer.style.top = `${finalTitleYPercent}%`;
+                
+                previewTitlePageTitle.textContent = titleSlideTopicInput.value.trim() || '這是預覽的首頁標題';
+                previewTitlePageSubtitle.textContent = '這是預覽的副標題';
+                previewTitlePageTitle.style.fontSize = (titleFontSize / 22) + 'rem';
+                previewTitlePageSubtitle.style.fontSize = (subtitleFontSize / 22) + 'rem';
+                previewTitlePageTitle.style.color = titleFontColor;
+                previewTitlePageSubtitle.style.color = titleFontColor;
+
+                if (titleBgFile) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        previewTitleBgImage.src = e.target.result;
+                        previewTitleBgImage.classList.remove('hidden');
+                        previewTitlePlaceholderBg.classList.add('hidden');
+                    };
+                    reader.readAsDataURL(titleBgFile);
+                } else {
+                    previewTitleBgImage.src = '';
+                    previewTitleBgImage.classList.add('hidden');
+                    previewTitlePlaceholderBg.classList.remove('hidden');
+                }
+
+
+                // --- Update Content Page Preview ---
+                const contentBgFile = backgroundImageFileInput.files[0];
+                const contentFontColor = `#${contentFontColorSelect.value}`;
+                const contentOffsetX = parseFloat(offsetXInput.value) || 0;
+                const contentOffsetY = parseFloat(offsetYInput.value) || 0;
+
+                const defaultContentX = 0.3;
+                const defaultContentY = 0.5;
+                const finalContentXPercent = ((defaultContentX + contentOffsetX) / 10) * 100;
+                const finalContentYPercent = ((defaultContentY + contentOffsetY) / 5.625) * 100;
+
+                previewContentTextContainer.style.cssText = 'position: absolute; padding: 1rem; text-align: left; width: 55%;';
+                previewContentTextContainer.style.left = `${finalContentXPercent}%`;
+                previewContentTextContainer.style.top = `${finalContentYPercent}%`;
+
+                previewContentPageTitle.textContent = '這是預覽的內頁標題';
+                previewContentPageTitle.style.fontSize = '1.25rem';
+                previewContentPageTitle.style.color = contentFontColor;
+                previewContentPageBullets.style.color = contentFontColor;
+
+                const addDescription = addBulletDescriptionCheckbox.checked;
+                previewContentPageBullets.innerHTML = '';
+                const item1 = document.createElement('li');
+                item1.appendChild(document.createTextNode('這是預覽的條列內容。'));
+                if (addDescription) {
+                    const desc1 = document.createElement('div');
+                    desc1.textContent = '這是從原文摘要而來的描述性文字。';
+                    desc1.className = 'text-xs text-gray-400 pl-4';
+                    item1.appendChild(desc1);
+                }
+                previewContentPageBullets.appendChild(item1);
+
+                const item2 = document.createElement('li');
+                item2.appendChild(document.createTextNode('展示文字顏色與位置。'));
+                if (addDescription) {
+                    const desc2 = document.createElement('div');
+                    desc2.textContent = '摘要描述會顯示在條列的下方。';
+                    desc2.className = 'text-xs text-gray-400 pl-4';
+                    item2.appendChild(desc2);
+                }
+                previewContentPageBullets.appendChild(item2);
+
+                 if (contentBgFile) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        previewContentBgImage.src = e.target.result;
+                        previewContentBgImage.classList.remove('hidden');
+                        previewContentPlaceholderBg.classList.add('hidden');
+                    };
+                    reader.readAsDataURL(contentBgFile);
+                } else {
+                    previewContentBgImage.src = '';
+                    previewContentBgImage.classList.add('hidden');
+                    previewContentPlaceholderBg.classList.remove('hidden');
+                }
+            }
+
+            async function readPdfText(file) {
+                logStatus('📖 正在讀取 PDF 檔案...');
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = async (event) => {
+                        try {
+                            const pdf = await window.pdfjsLib.getDocument({ data: event.target.result }).promise;
+                            let textContent = '';
+                            for (let i = 1; i <= pdf.numPages; i++) {
+                                const page = await pdf.getPage(i);
+                                const text = await page.getTextContent();
+                                textContent += text.items.map(s => s.str).join(' ');
+                            }
+                            logStatus(`📄 PDF 讀取完成，共 ${pdf.numPages} 頁。`);
+                            resolve(textContent);
+                        } catch (error) { reject(new Error(`PDF 解析失敗: ${error.message}`)); }
+                    };
+                    reader.onerror = (error) => reject(new Error(`檔案讀取錯誤: ${error.message}`));
+                    reader.readAsArrayBuffer(file);
+                });
+            }
+
+            async function generateContentSummary(text) {
+                if (!text || text.trim().length === 0) return;
+                summaryContainer.classList.remove('hidden');
+                summaryLoader.classList.remove('hidden');
+                summaryContent.classList.add('hidden');
+
+                if (isDemoMode) {
+                    summaryContent.textContent = "這是一段示範內容的摘要，展示了 AI 分析與總結的能力。 (此為示範模式摘要)";
+                    summaryLoader.classList.add('hidden');
+                    summaryContent.classList.remove('hidden');
+                    return;
+                }
+
+                try {
+                    const prompt = `請為以下文件內容提供一段約 150-200 字的詳細摘要，使用繁體中文。摘要需能概括文件的核心主題、主要論點及關鍵細節。\n\n文件內容：\n"""\n${text.substring(0, 4000)}\n"""`;
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+                    const response = await fetchWithRetry(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }) });
+                    if (!response.ok) throw new Error(`API 請求失敗，狀態碼: ${response.status}`);
+                    const data = await response.json();
+                    const summary = data.candidates[0].content.parts[0].text;
+                    summaryContent.textContent = summary;
+                } catch (error) {
+                    summaryContent.textContent = `無法生成摘要：${error.message}`;
+                } finally {
+                    summaryLoader.classList.add('hidden');
+                    summaryContent.classList.remove('hidden');
+                }
+            }
+            
+            async function getSlidesFromGemini(text, slideCount, apiKey, language, bulletCount, addDescription, url, topic) {
+                logStatus(`🧠 正在呼叫 Gemini API 生成簡報大綱...`);
+                
+                const bulletInstruction = bulletCount === '自動'
+                    ? '每一頁的 "content" 陣列應包含數個精簡的要點。'
+                    : `每一頁的 "content" 陣列應精確地包含 ${bulletCount} 個要點。`;
+
+                let contentFormatInstruction, outputFormatExample;
+                if (addDescription) {
+                    contentFormatInstruction = `
+                        - "content" 陣列中的每個項目都必須是一個包含 "point" 和 "description" 兩個鍵的物件。
+                        - "point" (條列) 的值是從原文提煉的關鍵詞，長度**絕對不能超過 25 個字元**。
+                        - "description" (描述) 的值是從原始段落中為該條列摘要的句子，它必須是對應原文的摘要，長度**必須介於 15 到 25 個字元之間**。
+                    `;
+                    outputFormatExample = `{ "slides": [ { "title": "範例標題", "content": [ { "point": "重點一", "description": "這是從原文摘要出的十五到二十五字描述。" }, { "point": "重點二", "description": "這是另一個從原文摘要的描述性句子。" } ] } ] }`;
+                } else {
+                    contentFormatInstruction = `
+                        - "content" 陣列中的每個項目都必須是一個字串。
+                        - **每一個** "content" 陣列中的條列文字，其長度**絕對不能超過 25 個字元**。
+                    `;
+                    outputFormatExample = `{ "slides": [ { "title": "範例標題", "content": ["重點一", "重點二"] } ] }`;
+                }
+                
+                let context = '';
+                if (url) context += `這份內容來自網頁：${url}。`;
+                if (topic) context += `內容的主題是關於：「${topic}」。`;
+                if (context) context = `\n附加上下文資訊：${context}\n`;
+
+                const prompt = `
+                    你的任務是將一份文件轉換成專業的簡報。請遵循以下步驟與規則：
+                    ${context}
+                    步驟一：深度分析
+                    首先，請深入分析整份文件，理解其核心主題、各個子主題、論點以及它們之間的邏輯關係。
+
+                    步驟二：建立大綱
+                    基於你的分析，為一份包含 ${slideCount} 頁的簡報建立一個有系統、有分類的邏輯大綱。
+
+                    絕對規則 (必須嚴格遵守)：
+                    1.  **最高優先級規則：字數限制與內容定義**
+                        ${contentFormatInstruction}
+                    2.  語言：所有輸出的文字，都必須使用【${language}】。
+                    3.  標題 ("title"): 每一頁都需要一個簡潔有力的標題，禁止加入序號或章節編號。
+                    4.  條列數量與內容拆分
+                        - ${bulletInstruction}
+                        - 你 **必須** 將長句或包含多個概念的句子，拆解成多個獨立的條列。
+                        - **絕對禁止** 將多個句子或概念合併到同一個條列中。
+                    5.  格式：請嚴格遵循以下 JSON 格式輸出，不要包含任何 JSON 格式以外的文字。
+
+                    輸出格式範例:
+                    ${outputFormatExample}
+
+                    原始文件內容如下：
+                    """
+                    ${text.substring(0, 15000)}
+                    """`;
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+                const options = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json" } }) };
+
+                const response = await fetchWithRetry(apiUrl, options);
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    const error = new Error(errorData.error?.message || response.statusText);
+                    error.status = response.status;
+                    throw error;
+                }
+                const data = await response.json();
+                const rawText = data.candidates[0].content.parts[0].text;
+                logStatus('✅ Gemini 已成功回傳大綱，正在進行解析...');
+                
+                try {
+                    const cleanedText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
+                    return JSON.parse(cleanedText);
+                } catch (e) { 
+                    console.error("JSON 解析失敗。原始回應:", rawText); 
+                    throw new Error(`JSON 解析失敗: ${e.message}。AI 回應的格式可能不正確。`); 
+                }
+            }
+
+            function createPptx(slidesData, selectedFont, customTitle, titleBgImage, contentBgImage, contentOffsetX, contentOffsetY, titleOffsetX, titleOffsetY, titleFontColor, contentFontColor, titleFontSize, subtitleFontSize) {
+                logStatus('💻 正在建立 PowerPoint (.pptx) 檔案...');
+                let pptx = new window.PptxGenJS();
+                pptx.layout = 'LAYOUT_16x9';
+
+                const titleFont = selectedFont;
+                const bodyFont = selectedFont;
+
+                if (!slidesData.slides || slidesData.slides.length === 0) {
+                    let emptySlide = pptx.addSlide();
+                    emptySlide.addText('無法生成簡報內容', { x: 0.5, y: 2.5, w: 9, h: 1, align: 'center', fontSize: 32 });
+                    return pptx;
+                }
+
+                const titleSlideData = slidesData.slides[0];
+                const finalTitle = customTitle || titleSlideData.title;
+                const finalTitleBg = titleBgImage || contentBgImage;
+
+                let titleSlide = pptx.addSlide();
+                if (finalTitleBg) {
+                    titleSlide.background = { data: finalTitleBg, sizing: { type: 'cover', w: '100%', h: '100%' } };
+                }
+                
+                const finalTitleX = 0.5 + titleOffsetX;
+                const finalTitleY = 2.0 + titleOffsetY;
+
+                titleSlide.addText(finalTitle, { x: finalTitleX, y: finalTitleY, w: 9, h: 1.5, align: 'center', fontSize: titleFontSize, bold: true, color: titleFontColor, fontFace: titleFont });
+                
+                let subtitleText = '由 Gemini AI 自動生成';
+                if (titleSlideData.content && titleSlideData.content.length > 0) {
+                    const firstContent = titleSlideData.content[0];
+                    if (typeof firstContent === 'object' && firstContent.point) {
+                        subtitleText = firstContent.point;
+                    } else if (typeof firstContent === 'string') {
+                        subtitleText = firstContent;
+                    }
+                }
+                titleSlide.addText(subtitleText, { x: finalTitleX, y: finalTitleY + 1.5, w: 9, h: 1, align: 'center', fontSize: subtitleFontSize, color: titleFontColor, fontFace: bodyFont });
+
+                for (let i = 1; i < slidesData.slides.length; i++) {
+                    const slideData = slidesData.slides[i];
+                    let slide = pptx.addSlide();
+
+                    if (contentBgImage) {
+                        slide.background = { data: contentBgImage, sizing: { type: 'cover', w: '100%', h: '100%' } };
+                    }
+
+                    const finalContentX = 0.3 + contentOffsetX;
+                    const finalContentY = 0.5 + contentOffsetY;
+
+                    slide.addText(slideData.title, { x: finalContentX, y: finalContentY, w: 5, h: 0.75, align: 'left', fontSize: 32, bold: true, color: contentFontColor, fontFace: titleFont });
+                    
+                    if (slideData.content?.length > 0) {
+                        const textObjects = [];
+                        slideData.content.forEach(item => {
+                             if (typeof item === 'object' && item.point) {
+                                textObjects.push({ text: item.point, options: { fontSize: 20, color: contentFontColor, fontFace: bodyFont, bullet: true } });
+                                if (item.description) {
+                                     textObjects.push({ text: `  ${item.description}`, options: { fontSize: 14, color: '666666', fontFace: bodyFont, breakLine: true, indentLevel: 1 } });
+                                } else {
+                                     textObjects.push({ text: '', options: {breakLine: true}});
+                                }
+                             } else {
+                                 textObjects.push({ text: item, options: { fontSize: 20, color: contentFontColor, fontFace: bodyFont, bullet: true, breakLine: true } });
+                             }
+                        });
+
+
+                        slide.addText(textObjects, { x: finalContentX, y: finalContentY + 0.8, w: 5.5, h: 4, fontFace: bodyFont });
+                    }
+                }
+                
+                logStatus('✅ PowerPoint 檔案建立完成！');
+                return pptx;
+            }
+
+            async function fileToBase64(file) {
+                if (!file) return null;
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.readAsDataURL(file);
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = error => reject(error);
+                });
+            }
+
+            function generateAndDownloadMarkdown(slidesData) {
+                if (!slidesData || !slidesData.slides) {
+                    logStatus('❌ 沒有可供下載的 Markdown 內容。');
+                    return;
+                }
+
+                let markdownContent = `# ${slidesData.slides[0].title}\n\n`;
+
+                for (let i = 1; i < slidesData.slides.length; i++) {
+                    const slide = slidesData.slides[i];
+                    markdownContent += `## ${slide.title}\n\n`;
+                    if (slide.content && slide.content.length > 0) {
+                        slide.content.forEach(point => {
+                            if (typeof point === 'object' && point.point) {
+                                markdownContent += `### ${point.point}\n`;
+                                if (point.description) {
+                                    markdownContent += `${point.description}\n\n`;
+                                } else {
+                                    markdownContent += '\n';
+                                }
+                            } else {
+                                markdownContent += `### ${point}\n\n`;
+                            }
+                        });
+                    }
+                }
+
+                const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'presentation.md';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                logStatus('✅ Markdown 檔案已成功下載！');
+            }
+
+            function generatePlantUMLCode(slidesData) {
+                if (!slidesData || !slidesData.slides || slidesData.slides.length === 0) {
+                    logStatus('❌ 沒有可產生心智圖的內容。');
+                    return "";
+                }
+
+                const icons = ['<&star>', '<&check>', '<&cross>', '<&gear>', '<&bug>', '<&info>', '<&warning>', '<&lock>', '<&key>', '<&magnify>', '<&cloud>'];
+                const colors = ['lightblue', 'lightgreen', 'lightpink', 'lightsalmon', 'lightgrey', 'orchid', 'lime'];
+                let colorIndex = 0;
+
+                let pumlContent = '@startmindmap\n';
+
+                const mainTitle = slidesData.slides[0].title.replace(/"/g, "'");
+                pumlContent += `+[#yellow] <font size="22"><B><&star>${mainTitle}</B></font>\n`;
+
+                const contentSlides = slidesData.slides.slice(1);
+                const midPoint = Math.ceil(contentSlides.length / 2);
+                const rightSlides = contentSlides.slice(0, midPoint);
+                const leftSlides = contentSlides.slice(midPoint);
+
+                rightSlides.forEach(slide => {
+                    const branchColor = colors[colorIndex % colors.length];
+                    colorIndex++;
+                    const slideTitle = slide.title.replace(/"/g, "'");
+                    pumlContent += `++[#${branchColor}] <font size="18">${slideTitle}</font>\n`;
+
+                    if (slide.content && slide.content.length > 0) {
+                        slide.content.forEach((point, i) => {
+                            let pointText = (typeof point === 'object' && point.point) ? point.point : point;
+                            pointText = pointText.replace(/"/g, "'");
+                            const icon = icons[i % icons.length];
+                            pumlContent += `+++[#${branchColor}] ${icon}${pointText}\n`;
+                        });
+                    }
+                });
+
+                leftSlides.forEach(slide => {
+                    const branchColor = colors[colorIndex % colors.length];
+                    colorIndex++;
+                    const slideTitle = slide.title.replace(/"/g, "'");
+                    pumlContent += `--[#${branchColor}] <font size="18">${slideTitle}</font>\n`;
+
+                    if (slide.content && slide.content.length > 0) {
+                        slide.content.forEach((point, i) => {
+                            let pointText = (typeof point === 'object' && point.point) ? point.point : point;
+                            pointText = pointText.replace(/"/g, "'");
+                            const icon = icons[i % icons.length];
+                            pumlContent += `---[#${branchColor}] ${icon}${pointText}\n`;
+                        });
+                    }
+                });
+
+                pumlContent += '@endmindmap\n';
+                return pumlContent;
+            }
+
+            downloadMdBtn.addEventListener('click', () => {
+                generateAndDownloadMarkdown(latestSlidesData);
+            });
+            
+            generateBtn.addEventListener('click', async () => {
+                clearLogs();
+                downloadMdBtn.disabled = true; 
+                previewPlantUMLBtn.disabled = true;
+                if (!isConnected) { logStatus('❌ 錯誤：請先成功連線 API。'); return; }
+                
+                if (activeTab === 'text') {
+                    currentSourceText = textInput.value;
+                }
+
+                if (!currentSourceText && !isDemoMode) { logStatus('❌ 錯誤：請提供來源內容 (上傳PDF或貼上文字)。'); return; }
+                
+                generateBtn.disabled = true;
+                generateBtn.textContent = '處理中，請稍候...';
+                
+                try {
+                    let slidesData;
+                    const outputLanguage = outputLanguageSelect.value;
+                    const bulletCount = bulletPointCountSelect.value;
+                    const addDescription = addBulletDescriptionCheckbox.checked;
+                    const selectedFont = fontSelect.value;
+                    const contentOffsetX = parseFloat(offsetXInput.value) || 0;
+                    const contentOffsetY = parseFloat(offsetYInput.value) || 0;
+                    const titleOffsetX = parseFloat(titleOffsetXInput.value) || 0;
+                    const titleOffsetY = parseFloat(titleOffsetYInput.value) || 0;
+                    const titleFontSize = parseFloat(titleFontSizeInput.value) || 44;
+                    const subtitleFontSize = parseFloat(subtitleFontSizeInput.value) || 24;
+                    
+                    const customTitle = titleSlideTopicInput.value.trim();
+                    const titleBackgroundImageFile = titleBackgroundImageFileInput.files[0];
+                    const contentBackgroundImageFile = backgroundImageFileInput.files[0];
+
+                    const titleFontColor = titleFontColorSelect.value;
+                    const contentFontColor = contentFontColorSelect.value;
+                    
+                    logStatus('🖼️ 正在處理背景圖片...');
+                    const titleBgImage = await fileToBase64(titleBackgroundImageFile);
+                    const contentBgImage = await fileToBase64(contentBackgroundImageFile);
+                    logStatus('👍 背景圖片處理完成。');
+
+                    if (isDemoMode) {
+                        logStatus('🟠 示範模式運行中...');
+                        if (addDescription) {
+                            slidesData = { "slides": [ {"title": "AI 在醫療領域的應用", "content": [{"point": "影像診斷輔助", "description": "透過AI輔助，大幅提升醫療影像判讀的效率與準確度。"}, {"point": "藥物研發加速", "description": "利用演算法預測藥物效果，有效縮短新藥的開發週期。"}, {"point": "個人化健康管理", "description": "分析個人健康數據，提供客製化的預防與健康建議。"}]}, {"title": "AI 影像診斷", "content": [{"point": "識別 X 光片病灶", "description": "AI能從X光片中，精準識別出早期微小的病變特徵。"}, {"point": "分析 MRI 影像", "description": "深度學習模型可協助醫師，更精準地分析複雜的MRI影像。"}, {"point": "提高診斷效率", "description": "自動化初步影像篩檢流程，讓醫師專注於複雜案例。"}]}, {"title": "挑戰與未來展望", "content": [{"point": "數據隱私與安全", "description": "在應用AI技術時，必須嚴格保護病患的醫療數據不外洩。"}, {"point": "演算法的公平性", "description": "確保演算法的設計與訓練，能避免對特定族群的偏見。"}, {"point": "人機協作新模式", "description": "發展人類專家與AI系統協同合作，發揮最大綜合效益。"}]} ] };
+                        } else {
+                            slidesData = { "slides": [ {"title": "AI 在醫療領域的應用", "content": ["影像診斷輔助", "藥物研發加速", "個人化健康管理"]}, {"title": "AI 影像診斷", "content": ["識別 X 光片中的早期病灶", "分析 MRI 影像", "提高診斷準確率與效率"]}, {"title": "AI 藥物研發", "content": ["預測分子結構與藥效", "縮短臨床試驗時間", "降低研發成本"]}, {"title": "個人化健康管理", "content": ["穿戴式裝置數據分析", "預測疾病風險", "提供客製化健康建議"]}, {"title": "挑戰與未來展望", "content": ["數據隱私與安全問題", "演算法的公平性與透明度", "人機協作的新模式"]} ] };
+                        }
+                        logStatus('✅ 已載入模擬簡報大綱。');
+                    } else {
+                        const url = urlInput.value.trim();
+                        const topic = topicInput.value.trim();
+                        slidesData = await getSlidesFromGemini(currentSourceText, slideCountInput.value, apiKey, outputLanguage, bulletCount, addDescription, url, topic);
+                    }
+                    
+                    if (!slidesData?.slides?.length) throw new Error("Gemini API 回傳的資料格式不正確或為空。");
+                    
+                    latestSlidesData = slidesData;
+                    latestPlantUMLCode = generatePlantUMLCode(slidesData);
+                    if(latestPlantUMLCode) {
+                        logStatus('✅ PlantUML 心智圖語法已成功生成！');
+                    }
+                    
+                    const pptx = createPptx(slidesData, selectedFont, customTitle, titleBgImage, contentBgImage, contentOffsetX, contentOffsetY, titleOffsetX, titleOffsetY, titleFontColor, contentFontColor, titleFontSize, subtitleFontSize);
+                    
+                    logStatus('📥 準備下載簡報...');
+                    await pptx.writeFile({ fileName: 'Generated_Presentation.pptx' });
+                    logStatus('🎉 簡報已成功下載！');
+                    downloadMdBtn.disabled = false;
+                    previewPlantUMLBtn.disabled = false;
+
+                } catch (error) {
+                    let finalMessage = `💥 發生嚴重錯誤: ${error.message}`;
+                    if (error.status === 429 || error.status === 503 || (error.message && error.message.toLowerCase().includes('overloaded'))) {
+                        finalMessage = '⏳ 模型目前忙碌中，系統負載過高。請稍後幾分鐘再試一次。';
+                    }
+                    logStatus(finalMessage);
+                    console.error(error);
+                } finally {
+                    generateBtn.disabled = false;
+                    generateBtn.innerHTML = '🚀 開始生成簡報';
+                }
+            });
+
+            setApiStatus('offline');
+        }
+
+        document.addEventListener('DOMContentLoaded', loadDependencies);
+    </script>
+</body>
+</html>
